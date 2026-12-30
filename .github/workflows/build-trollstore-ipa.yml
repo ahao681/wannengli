@@ -33,22 +33,12 @@ jobs:
       - name: Generate iOS native project
         run: npx expo prebuild --platform ios --clean
 
-      - name: Detect Xcode scheme
-        id: scheme
-        run: |
-          # CocoaPods adds many Pod schemes (boost, ReactNativeDependencies, ...),
-          # so pick the app scheme explicitly instead of the first line.
-          SCHEME=$(xcodebuild -list -workspace ios/wannengli.xcworkspace | awk '/Schemes:/{f=1;next} f && /Wannengli/{gsub(/^[[:space:]]+|[[:space:]]+$/, ""); print; exit}')
-          if [ -z "$SCHEME" ]; then SCHEME=Wannengli; fi
-          echo "Detected scheme: $SCHEME"
-          echo "name=$SCHEME" >> "$GITHUB_OUTPUT"
-
       - name: Build unsigned IPA and pseudo-sign with ldid
         id: build
         uses: Zeu1s/trollstore-ipa@v1
         with:
           workspace: ios/wannengli.xcworkspace
-          scheme: ${{ steps.scheme.outputs.name }}
+          scheme: Wannengli
           version: 1.0.0
           build-number: ${{ github.run_number }}
           ipa-name: Wannengli-TrollStore.ipa
