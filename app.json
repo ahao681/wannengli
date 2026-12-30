@@ -9,7 +9,7 @@
     "ios": {
       "bundleIdentifier": "com.wannengli.calendar",
       "supportsTablet": true,
-      "deploymentTarget": "15.1",
+      "deploymentTarget": "16.4",
       "infoPlist": {
         "CFBundleDisplayName": "万能历",
         "NSContactsUsageDescription": "用于读取通讯录中的联系人生日，方便统一管理生日提醒。"
