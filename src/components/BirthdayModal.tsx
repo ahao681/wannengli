@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { COLORS, getPalette } from '../constants/theme';
+import { getPalette, TOKENS } from '../constants/theme';
 import type { Birthday } from '../types';
 
 interface Props {
@@ -91,7 +91,7 @@ export default function BirthdayModal({
                   onPress={() => setType(t)}
                   style={[
                     styles.segmentBtn,
-                    type === t ? { backgroundColor: COLORS.selected } : { backgroundColor: palette.surfaceAlt },
+                    type === t ? { backgroundColor: palette.accent } : { backgroundColor: palette.surfaceAlt },
                   ]}
                 >
                   <Text style={[styles.segmentText, { color: type === t ? '#FFFFFF' : palette.text }]}>
@@ -140,7 +140,7 @@ export default function BirthdayModal({
                   style={[
                     styles.segmentBtn,
                     remindDaysBefore === n
-                      ? { backgroundColor: COLORS.selected }
+                      ? { backgroundColor: palette.accent }
                       : { backgroundColor: palette.surfaceAlt },
                   ]}
                 >
@@ -158,14 +158,14 @@ export default function BirthdayModal({
 
             <Pressable
               onPress={handleSave}
-              style={[styles.saveBtn, { backgroundColor: COLORS.selected }]}
+              style={[styles.saveBtn, { backgroundColor: palette.accent }]}
             >
               <Text style={styles.saveText}>保存</Text>
             </Pressable>
 
             {editing && onDelete && (
               <Pressable onPress={() => onDelete(editing.id)} style={styles.deleteBtn}>
-                <Text style={{ color: COLORS.cnHoliday, fontSize: 14 }}>删除这个生日</Text>
+                <Text style={{ color: palette.rest, fontSize: 14 }}>删除这个生日</Text>
               </Pressable>
             )}
           </ScrollView>

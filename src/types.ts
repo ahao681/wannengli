@@ -21,7 +21,9 @@ export interface DayInfo {
   day: number;
   weekday: number; // 0=周日 ... 6=周六
   isWeekend: boolean;
-  isWorkdayOverride: boolean;
+  isWorkdayOverride: boolean;  // 兼容旧字段：调休补班
+  isMakeupWorkday: boolean;    // 调休补班（显示「班」）
+  isRestDay: boolean;          // 休息日（法定放假或周末且非补班，显示「休」并标红）
   lunarText: string; // 农历日或节气
   items: HolidayItem[];
 }

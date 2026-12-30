@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'react-native';
 import BirthdayModal from './components/BirthdayModal';
-import { COLORS, getPalette } from './constants/theme';
+import { getPalette } from './constants/theme';
 import {
   importBirthdaysFromContacts,
   requestNotificationPermission,
@@ -92,7 +92,7 @@ export default function App() {
     };
   }, []);
 
-  const birthdayMap = useMemo(() => buildBirthdayMap(birthdays), [birthdays]);
+  const birthdayMap = useMemo(() => buildBirthdayMap(birthdays, year), [birthdays, year]);
   const dayCtx: DayContext = useMemo(
     () => ({ foreignMap, birthdayMap }),
     [foreignMap, birthdayMap],
@@ -186,7 +186,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView edges={['top', 'bottom']} style={[styles.root, { backgroundColor: palette.surfaceAlt }]}>
+      <SafeAreaView edges={['top', 'bottom']} style={[styles.root, { backgroundColor: palette.canvas }]}>
         {tab === 'calendar' && (
           <CalendarScreen
             year={year}
@@ -228,22 +228,32 @@ export default function App() {
         )}
 
         <View style={[styles.tabBar, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          {tabs.map((t) => (
-            <TouchableOpacity
-              key={t.key}
-              onPress={() => setTab(t.key)}
-              style={styles.tabBtn}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  { color: tab === t.key ? COLORS.selected : palette.secondary },
-                ]}
+          {tabs.map((t) => {
+            const active = tab === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                onPress={() => setTab(t.key)}
+                style={styles.tabBtn}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                {t.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                {active ? (
+                  <View style={[styles.tabIndicator, { backgroundColor: palette.accent }]} />
+                ) : (
+                  <View style={styles.tabIndicatorSpacer} />
+                )}
+                <Text
+                  style={[
+                    styles.tabText,
+                    { color: active ? palette.accent : palette.secondary, fontWeight: active ? '700' : '500' },
+                  ]}
+                >
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <BirthdayModal
@@ -267,8 +277,22 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 8,
+    paddingBottom: 4,
   },
-  tabBtn: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-  tabText: { fontSize: 14, fontWeight: '500' },
+  tabBtn: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  tabIndicator: {
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+  },
+  tabIndicatorSpacer: {
+    height: 3,
+  },
+  tabText: { fontSize: 13 },
 });

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { buildCnHolidayMap } from '../constants/cnHolidays';
 import type { Birthday, DayInfo, HolidayItem } from '../types';
-import { formatDate, getWeekday, parseDate } from '../utils/date';
+import { getWeekday, parseDate } from '../utils/date';
 import { getLunarInfo, lunarBirthdayToSolar } from '../utils/lunar';
 import {
   readForeignCache,
@@ -70,18 +70,35 @@ export async function loadForeignHolidays(
   return map;
 }
 
-export function buildBirthdayMap(birthdays: Birthday[]): Record<string, HolidayItem[]> {
+/**
+ * 生成指定公历年份内所有生日的日期映射（含农历生日换算）。
+ * 按查看年份生成，而不是只算"下一次"，否则切换月份后其他月份的生日不会显示。
+ */
+export function buildBirthdayMap(
+  birthdays: Birthday[],
+  year: number = new Date().getFullYear(),
+): Record<string, HolidayItem[]> {
   const map: Record<string, HolidayItem[]> = {};
+  const prefix = `${year}-`;
   for (const b of birthdays) {
-    const date = nextOccurrence(b, formatDate(new Date()));
-    if (!date) continue;
-    if (!map[date]) map[date] = [];
-    map[date].push({
-      date,
-      name: `${b.name} 生日`,
-      kind: 'birthday',
-      detail: b.type === 'lunar' ? '农历生日' : '公历生日',
-    });
+    // 农历腊月可能落在次年公历 1 月，故向前后各扩一年再按目标年份过滤
+    for (let y = year - 1; y <= year + 1; y++) {
+      let date: string | null;
+      if (b.type === 'lunar') {
+        date = lunarBirthdayToSolar(y, b.month, b.day, b.leapMonth);
+      } else {
+        date = `${y}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`;
+        if (!isValidSolarDate(date)) date = null;
+      }
+      if (!date || !date.startsWith(prefix)) continue;
+      if (!map[date]) map[date] = [];
+      map[date].push({
+        date,
+        name: `${b.name} 生日`,
+        kind: 'birthday',
+        detail: b.type === 'lunar' ? '农历生日' : '公历生日',
+      });
+    }
   }
   return map;
 }
@@ -140,14 +157,22 @@ export function getDayInfo(dateStr: string, ctx: DayContext): DayInfo {
     }
   }
 
+  const isWeekend = weekday === 0 || weekday === 6;
+  const isMakeupWorkday = items.some((i) => i.kind === 'workday');
+  const isStatutoryRest = items.some((i) => i.kind === 'cn');
+  // 只有「法定放假」和「周末」才算休息日；调休补班覆盖周末，不标红
+  const isRestDay = !isMakeupWorkday && (isStatutoryRest || isWeekend);
+
   return {
     date: dateStr,
     year,
     month,
     day,
     weekday,
-    isWeekend: weekday === 0 || weekday === 6,
-    isWorkdayOverride: items.some((i) => i.kind === 'workday'),
+    isWeekend,
+    isWorkdayOverride: isMakeupWorkday,
+    isMakeupWorkday,
+    isRestDay,
     lunarText: lunar.shortText,
     items,
   };

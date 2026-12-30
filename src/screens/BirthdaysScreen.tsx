@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, getPalette } from '../constants/theme';
+import { getPalette, TOKENS } from '../constants/theme';
 import { daysUntil } from '../data/birthdayService';
 import { nextOccurrence } from '../data/holidayService';
 import type { Birthday } from '../types';
@@ -34,16 +34,18 @@ export default function BirthdaysScreen({
   }, [birthdays, today]);
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.surfaceAlt }]}>
+    <View style={[styles.root, { backgroundColor: palette.canvas }]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: palette.text }]}>生日提醒</Text>
         <View style={styles.actions}>
           <TouchableOpacity onPress={onImport} style={styles.actionBtn}>
-            <Text style={{ color: COLORS.selected, fontSize: 13 }}>导入通讯录</Text>
+            <Text style={{ color: palette.accent, fontSize: TOKENS.font.base, fontWeight: '600' }}>
+              导入通讯录
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={onAdd}
-            style={[styles.addBtn, { backgroundColor: COLORS.selected }]}
+            style={[styles.addBtn, { backgroundColor: palette.accent }]}
           >
             <Text style={styles.addText}>+ 添加</Text>
           </TouchableOpacity>
@@ -67,7 +69,7 @@ export default function BirthdaysScreen({
             return (
               <TouchableOpacity
                 onPress={() => onEdit(b)}
-                style={[styles.card, { backgroundColor: palette.surface }]}
+                style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
               >
                 <View style={styles.cardLeft}>
                   <Text style={[styles.name, { color: palette.text }]}>{b.name}</Text>
@@ -80,8 +82,8 @@ export default function BirthdaysScreen({
                     提前 {b.remindDaysBefore === 0 ? '当天' : `${b.remindDaysBefore} 天`} 上午 9:00 提醒
                   </Text>
                 </View>
-                <View style={[styles.countdown, { backgroundColor: COLORS.birthdayBg }]}>
-                  <Text style={[styles.countdownNum, { color: COLORS.birthday }]}>
+                <View style={[styles.countdown, { backgroundColor: palette.birthdayBg }]}>
+                  <Text style={[styles.countdownNum, { color: palette.birthday }]}>
                     {days === null ? '—' : days === 0 ? '今天' : `${days} 天`}
                   </Text>
                 </View>
@@ -100,26 +102,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: TOKENS.space.lg,
+    paddingVertical: TOKENS.space.md,
   },
-  title: { fontSize: 20, fontWeight: '600' },
+  title: { fontSize: TOKENS.font.lg, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionBtn: { paddingVertical: 6 },
-  addBtn: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
-  addText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  addBtn: { borderRadius: TOKENS.radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  addText: { color: '#FFFFFF', fontSize: TOKENS.font.base, fontWeight: '600' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
-  list: { paddingHorizontal: 12, gap: 10, paddingBottom: 24 },
+  emptyText: { fontSize: TOKENS.font.base, textAlign: 'center', lineHeight: 22 },
+  list: { paddingHorizontal: 12, gap: 10, paddingBottom: TOKENS.space.xxl },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: TOKENS.radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
   },
   cardLeft: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '600' },
-  sub: { fontSize: 12, marginTop: 4 },
-  countdown: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  countdownNum: { fontSize: 14, fontWeight: '600' },
+  name: { fontSize: TOKENS.font.md, fontWeight: '600' },
+  sub: { fontSize: TOKENS.font.sm, marginTop: 4 },
+  countdown: { borderRadius: TOKENS.radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
+  countdownNum: { fontSize: TOKENS.font.base, fontWeight: '700' },
 });
