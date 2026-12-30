@@ -1,0 +1,59 @@
+name: Build TrollStore IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Align Expo native versions
+        run: npx expo install --fix
+
+      - name: Generate iOS native project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Detect Xcode scheme
+        id: scheme
+        run: |
+          SCHEME=$(xcodebuild -list -workspace ios/wannengli.xcworkspace | awk '/Schemes:/{getline; print; exit}' | xargs)
+          echo "Detected scheme: $SCHEME"
+          echo "name=$SCHEME" >> "$GITHUB_OUTPUT"
+
+      - name: Build unsigned IPA and pseudo-sign with ldid
+        id: build
+        uses: Zeu1s/trollstore-ipa@v1
+        with:
+          workspace: ios/wannengli.xcworkspace
+          scheme: ${{ steps.scheme.outputs.name }}
+          version: 1.0.0
+          build-number: ${{ github.run_number }}
+          ipa-name: Wannengli-TrollStore.ipa
+          artifact-name: ''
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannengli-trollstore-ipa
+          path: ${{ steps.build.outputs.ipa-path }}
+          if-no-files-found: error

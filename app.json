@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Wannengli",
+    "slug": "wannengli",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.wannengli.calendar",
+      "supportsTablet": true,
+      "deploymentTarget": "15.1",
+      "infoPlist": {
+        "CFBundleDisplayName": "万能历",
+        "NSContactsUsageDescription": "用于读取通讯录中的联系人生日，方便统一管理生日提醒。"
+      }
+    },
+    "plugins": [
+      "expo-notifications",
+      "expo-contacts",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "holidayApiBase": "https://date.nager.at/api/v3"
+    }
+  }
+}
