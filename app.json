@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wannengli",
     "slug": "wannengli",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -12,8 +12,8 @@
       "deploymentTarget": "16.4",
       "infoPlist": {
         "CFBundleDisplayName": "万能历",
-        "CFBundleShortVersionString": "1.1.1",
-        "CFBundleVersion": "2",
+        "CFBundleShortVersionString": "1.1.2",
+        "CFBundleVersion": "3",
         "NSContactsUsageDescription": "用于读取通讯录中的联系人生日，方便统一管理生日提醒。"
       }
     },

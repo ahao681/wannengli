@@ -1,8 +1,17 @@
 import * as Contacts from 'expo-contacts';
 import * as Notifications from 'expo-notifications';
 import type { Birthday } from '../types';
-import { addDays, formatDate, parseDate, todayStr } from '../utils/date';
-import { lunarBirthdayToSolar } from '../utils/lunar';
+import { formatDate, parseDate } from '../utils/date';
+import {
+  CATCHUP_DELAY_SECONDS,
+  catchupMarkerKey,
+  planBirthdayReminders,
+  REMINDER_HOUR,
+  REMINDER_MINUTE,
+  REMINDER_TITLE,
+  type ReminderPlanItem,
+} from './birthdayReminderPlan';
+import { readBirthdayCatchupMarkers, writeBirthdayCatchupMarkers } from './storage';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -19,54 +28,133 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return status === 'granted';
 }
 
-/** 每次启动重建通知，避免系统重启后丢失或重复 */
+/** 尚未触发的当天补发通知（cancelAll 之后需要重新排上，避免被二次 reschedule 冲掉） */
+interface PendingCatchup {
+  key: string;
+  birthdayId: string;
+  title: string;
+  body: string;
+}
+
+/** 排程一条「立即补发」通知（延迟数秒）；data 里记录去重 key，供二次 reschedule 识别并保留 */
+async function scheduleCatchup(
+  title: string,
+  body: string,
+  key: string,
+  birthdayId: string,
+): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: { title, body, sound: true, data: { catchupKey: key, birthdayId } },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: CATCHUP_DELAY_SECONDS,
+      repeats: false,
+    },
+  });
+}
+
+/** 读取当前仍挂起的当天补发通知（含其去重 key） */
+async function collectPendingCatchups(): Promise<PendingCatchup[]> {
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const result: PendingCatchup[] = [];
+    for (const request of scheduled) {
+      const data = request.content?.data as
+        | { catchupKey?: unknown; birthdayId?: unknown }
+        | undefined;
+      const key = typeof data?.catchupKey === 'string' ? data.catchupKey : null;
+      if (!key) continue;
+      result.push({
+        key,
+        birthdayId: typeof data?.birthdayId === 'string' ? data.birthdayId : '',
+        title: request.content?.title ?? REMINDER_TITLE,
+        body: request.content?.body ?? '',
+      });
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+/** 把单条排程计划交给 expo-notifications：calendar 按日期组件 09:00，immediate 延迟数秒立即弹出 */
+async function schedulePlanItem(item: ReminderPlanItem): Promise<void> {
+  if (item.kind === 'immediate') {
+    await scheduleCatchup(
+      item.title,
+      item.body,
+      catchupMarkerKey(item.birthdayId, item.date),
+      item.birthdayId,
+    );
+    return;
+  }
+
+  const d = parseDate(item.date);
+  await Notifications.scheduleNotificationAsync({
+    content: { title: item.title, body: item.body, sound: true },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+      year: d.getFullYear(),
+      month: d.getMonth() + 1,
+      day: d.getDate(),
+      hour: REMINDER_HOUR,
+      minute: REMINDER_MINUTE,
+    },
+  });
+}
+
+/**
+ * 每次启动重建通知，避免系统重启后丢失或重复。
+ * 排程决策由纯函数 planBirthdayReminders 给出，这里只负责：
+ * 保留仍挂起的当天补发 → 取消旧通知 → 读取去重标记 → 调 plan → 调 expo-notifications 排程 → 写回去重标记。
+ */
 export async function rescheduleBirthdayNotifications(birthdays: Birthday[]): Promise<void> {
+  const pendingCatchups = await collectPendingCatchups();
   await Notifications.cancelAllScheduledNotificationsAsync();
   const granted = await requestNotificationPermission();
   if (!granted) return;
 
-  const today = todayStr();
-  const startYear = parseDate(today).getFullYear();
+  const now = new Date();
+  const today = formatDate(now);
+  const todaySuffix = `:${today}`;
+  const aliveIds = new Set(birthdays.map((b) => b.id));
+  const alreadyNotified = await readBirthdayCatchupMarkers(today);
+  const plan = planBirthdayReminders(birthdays, now, alreadyNotified);
 
-  for (const b of birthdays) {
-    for (let year = startYear - 1; year <= startYear + 2; year++) {
-      let occasion: string | null = null;
-      if (b.type === 'lunar') {
-        occasion = lunarBirthdayToSolar(year, b.month, b.day, b.leapMonth);
-      } else {
-        const candidate = `${year}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`;
-        const d = parseDate(candidate);
-        if (d.getFullYear() === year && d.getMonth() + 1 === b.month && d.getDate() === b.day) {
-          occasion = candidate;
-        }
-      }
-      if (!occasion) continue;
-
-      const reminderDate = addDays(occasion, -b.remindDaysBefore);
-      if (reminderDate < today) continue;
-      const d = parseDate(reminderDate);
-      const prefix =
-        b.remindDaysBefore === 0
-          ? '今天是'
-          : `${b.remindDaysBefore} 天后是`;
-      const body =
-        b.type === 'lunar'
-          ? `${prefix}${b.name}的农历生日，记得准备祝福`
-          : `${prefix}${b.name}的生日，记得准备祝福`;
-
-      await Notifications.scheduleNotificationAsync({
-        content: { title: '万能历 · 生日提醒', body, sound: true },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-          year: d.getFullYear(),
-          month: d.getMonth() + 1,
-          day: d.getDate(),
-          hour: 9,
-          minute: 0,
-        },
-      });
+  // 已经排好但还没弹出的当天补发通知：cancelAll 会把它一起清掉，
+  // 由于去重标记已经写入、plan 不会再产出，所以必须在这里原样补排，否则这次提醒会丢。
+  const catchupKeys: string[] = [];
+  for (const pending of pendingCatchups) {
+    if (!pending.key.endsWith(todaySuffix)) continue; // 跨天的旧补发直接丢弃
+    if (!aliveIds.has(pending.birthdayId)) continue; // 生日已被删除
+    if (catchupKeys.includes(pending.key)) continue;
+    try {
+      await scheduleCatchup(pending.title, pending.body, pending.key, pending.birthdayId);
+      catchupKeys.push(pending.key);
+    } catch {
+      // 补排失败则丢弃标记语义：本次不再写入，下次启动可重试
+      continue;
     }
   }
+
+  for (const item of plan) {
+    const key = catchupMarkerKey(item.birthdayId, item.date);
+    // 同一个 key 的挂起补发刚刚已经被原样重排，plan 若再产出就跳过，避免同 key 排两条
+    if (item.kind === 'immediate' && catchupKeys.includes(key)) continue;
+    try {
+      await schedulePlanItem(item);
+    } catch {
+      // 单条排程失败不影响其它通知；当天补发失败时不写去重标记，下次启动可重试
+      continue;
+    }
+    // 当天标记语义 = 「这条生日今天已经安排过提醒 / 已经提醒过」：
+    // immediate 补发要记，今天 09:00 的 calendar 也要记，否则 09:00 投递完后再次启动会再补发一条（当天弹两次）
+    if (item.kind === 'immediate' || item.date === today) {
+      if (!catchupKeys.includes(key)) catchupKeys.push(key);
+    }
+  }
+
+  await writeBirthdayCatchupMarkers(catchupKeys);
 }
 
 export interface ImportedBirthday {

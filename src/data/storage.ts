@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_COUNTRIES } from '../constants/countries';
 import type { Birthday, HolidayItem } from '../types';
+import { CATCHUP_MARKER_PREFIX } from './birthdayReminderPlan';
 
 const KEYS = {
   birthdays: 'wannengli:birthdays',
@@ -81,5 +82,42 @@ export async function readStaleForeignCache(
     return raw ? (JSON.parse(raw) as ForeignCache).items ?? [] : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * 读取「生日当天提醒」的去重标记。
+ * 标记语义：这条生日今天已经安排过提醒（今天 09:00 的 calendar 或当天补发）／已经提醒过。
+ * 只保留 date 当天的标记，更早的标记会在读取时被清理，避免 key 无限增长。
+ *
+ * @param date 当天日期 YYYY-MM-DD
+ * @returns 当天的标记 key 集合（形如 bday-catchup:<birthdayId>:<YYYY-MM-DD>）
+ */
+export async function readBirthdayCatchupMarkers(date: string): Promise<Set<string>> {
+  try {
+    const allKeys = await AsyncStorage.getAllKeys();
+    const markers = allKeys.filter((key) => key.startsWith(CATCHUP_MARKER_PREFIX));
+    const todaySuffix = `:${date}`;
+    const fresh = markers.filter((key) => key.endsWith(todaySuffix));
+    const stale = markers.filter((key) => !key.endsWith(todaySuffix));
+    if (stale.length > 0) {
+      await AsyncStorage.multiRemove(stale);
+    }
+    return new Set(fresh);
+  } catch {
+    return new Set<string>();
+  }
+}
+
+/**
+ * 写入「生日当天提醒」的去重标记。
+ * 写入失败不影响主流程（最坏情况是下次启动重复补发一次）。
+ */
+export async function writeBirthdayCatchupMarkers(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    await AsyncStorage.multiSet(keys.map((key) => [key, '1'] as [string, string]));
+  } catch {
+    // 标记写入失败时忽略：通知已经发出，去重标记只是体验优化
   }
 }
