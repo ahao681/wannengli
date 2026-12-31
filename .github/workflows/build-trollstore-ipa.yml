@@ -39,9 +39,9 @@ jobs:
         with:
           workspace: ios/wannengli.xcworkspace
           scheme: Wannengli
-          version: 1.1.0
+          version: 1.1.1
           build-number: ${{ github.run_number }}
-          ipa-name: Wannengli-1.1.0-TrollStore.ipa
+          ipa-name: Wannengli-1.1.1-TrollStore.ipa
           artifact-name: ''
 
       - name: Upload IPA

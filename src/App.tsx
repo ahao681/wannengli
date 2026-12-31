@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'react-native';
 import BirthdayModal from './components/BirthdayModal';
@@ -185,8 +186,9 @@ export default function App() {
   ];
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView edges={['top', 'bottom']} style={[styles.root, { backgroundColor: palette.canvas }]}>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <SafeAreaView edges={['top', 'bottom']} style={[styles.root, { backgroundColor: palette.canvas }]}>
         {tab === 'calendar' && (
           <CalendarScreen
             year={year}
@@ -268,7 +270,8 @@ export default function App() {
           onDelete={handleDeleteBirthday}
         />
       </SafeAreaView>
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

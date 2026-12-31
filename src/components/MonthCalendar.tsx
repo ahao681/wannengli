@@ -1,12 +1,6 @@
 import React, { useMemo, useRef } from 'react';
-import {
-  Animated,
-  PanResponder,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { getPalette, TOKENS } from '../constants/theme';
 import type { DayContext } from '../data/holidayService';
 import { getDayInfo } from '../data/holidayService';
@@ -15,6 +9,8 @@ import DayCell from './DayCell';
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const SWIPE_THRESHOLD = 45;
+/** 跟手时最大位移（pt），保证拖动阻尼感而不至于滑出卡片 */
+const DRAG_LIMIT = 26;
 
 interface Props {
   year: number;
@@ -55,29 +51,40 @@ export default function MonthCalendar({
   const dragX = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
 
-  const panResponder = useRef(
-    PanResponder.create({
-      // 仅接管明显的水平手势，避免与外层 ScrollView 的纵向滚动冲突
-      onMoveShouldSetPanResponder: (_, gesture) =>
-        Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25,
-      onPanResponderMove: (_, gesture) => {
-        dragX.setValue(Math.max(-26, Math.min(26, gesture.dx * 0.16)));
-      },
-      onPanResponderRelease: (_, gesture) => {
-        Animated.spring(dragX, {
-          toValue: 0,
-          useNativeDriver: true,
-          speed: 20,
-          bounciness: 4,
-        }).start();
-        if (gesture.dx < -SWIPE_THRESHOLD) onNext();
-        else if (gesture.dx > SWIPE_THRESHOLD) onPrev();
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start();
-      },
-    }),
-  ).current;
+  // 手势回调通过 ref 读取最新一次渲染的切月函数，避免闭包捕获旧月份
+  const handlersRef = useRef({ onPrev, onNext });
+  handlersRef.current = { onPrev, onNext };
+
+  /**
+   * 使用原生层的 Pan 手势（react-native-gesture-handler），而不是 JS 层的 PanResponder：
+   * PanResponder 挂在 ScrollView 内部时会被 iOS 原生滚动手势吞掉，横向滑动完全失效。
+   * - activeOffsetX：横向移动超过 16pt 才激活，避免误触
+   * - failOffsetY：纵向移动超过 14pt 立即失败，把纵向滚动让给外层 ScrollView
+   */
+  const panGesture = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: [-16, 16],
+    failOffsetY: [-14, 14],
+    onUpdate: (event) => {
+      dragX.setValue(Math.max(-DRAG_LIMIT, Math.min(DRAG_LIMIT, event.translationX * 0.16)));
+    },
+    onDeactivate: (event) => {
+      const dx = event.translationX;
+      if (dx < -SWIPE_THRESHOLD) handlersRef.current.onNext();
+      else if (dx > SWIPE_THRESHOLD) handlersRef.current.onPrev();
+      else return;
+      fade.setValue(0.55);
+      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    },
+    onFinalize: () => {
+      Animated.spring(dragX, {
+        toValue: 0,
+        useNativeDriver: true,
+        speed: 20,
+        bounciness: 4,
+      }).start();
+    },
+  });
 
   const triggerSwitch = (fn: () => void) => {
     fade.setValue(0.55);
@@ -131,45 +138,46 @@ export default function MonthCalendar({
         </TouchableOpacity>
       </View>
 
-      <Animated.View
-        style={[
-          styles.gridArea,
-          {
-            opacity: fade,
-            transform: [{ translateX: dragX }],
-          },
-        ]}
-        {...panResponder.panHandlers}
-      >
-        <View style={[styles.weekRow, { borderBottomColor: palette.border }]}>
-          {WEEKDAYS.map((w, idx) => (
-            <Text
-              key={w}
-              style={[
-                styles.weekText,
-                { color: idx >= 5 ? palette.rest : palette.secondary },
-              ]}
-            >
-              {w}
-            </Text>
-          ))}
-        </View>
-
-        {rows.map((row, rowIdx) => (
-          <View key={rowIdx} style={styles.weekGrid}>
-            {row.map((date, colIdx) => (
-              <DayCell
-                key={date ?? `empty-${rowIdx}-${colIdx}`}
-                info={date ? getDayInfo(date, ctx) : null}
-                selected={date === selectedDate}
-                isToday={date === today}
-                dark={dark}
-                onPress={onSelect}
-              />
+      <GestureDetector gesture={panGesture}>
+        <Animated.View
+          style={[
+            styles.gridArea,
+            {
+              opacity: fade,
+              transform: [{ translateX: dragX }],
+            },
+          ]}
+        >
+          <View style={[styles.weekRow, { borderBottomColor: palette.border }]}>
+            {WEEKDAYS.map((w, idx) => (
+              <Text
+                key={w}
+                style={[
+                  styles.weekText,
+                  { color: idx >= 5 ? palette.rest : palette.secondary },
+                ]}
+              >
+                {w}
+              </Text>
             ))}
           </View>
-        ))}
-      </Animated.View>
+
+          {rows.map((row, rowIdx) => (
+            <View key={rowIdx} style={styles.weekGrid}>
+              {row.map((date, colIdx) => (
+                <DayCell
+                  key={date ?? `empty-${rowIdx}-${colIdx}`}
+                  info={date ? getDayInfo(date, ctx) : null}
+                  selected={date === selectedDate}
+                  isToday={date === today}
+                  dark={dark}
+                  onPress={onSelect}
+                />
+              ))}
+            </View>
+          ))}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }
